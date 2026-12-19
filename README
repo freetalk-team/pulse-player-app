@@ -1,0 +1,77 @@
+
+# Linux
+export GDK_BACKEND=wayland
+
+# test nsd
+avahi-browse _pulseplayer._tcp.
+
+# uninstall app from phone
+adb uninstall io.sipme.pulse_player
+
+# add/remove app fro whitelist
+adb shell dumpsys deviceidle whitelist +io.sipme.pulse_player
+adb shell dumpsys deviceidle whitelist -io.sipme.pulse_player
+
+adb shell dumpsys deviceidle whitelist | grep io.sipme.pulse_player
+
+# show errors only
+adb logcat *:E
+
+# clean log
+adb logcat -c
+
+# Genrerate 
+inkscape logo.svg --export-type=png --export-filename=icon.png -w 1024 -h 1024
+dart run flutter_launcher_icons
+
+
+# install Flutter
+sudo apt install -y curl git unzip xz-utils zip libglu1-mesa
+
+sudo apt install -y \
+    clang \
+    cmake \
+    ninja-build \
+    pkg-config \
+    libgtk-3-dev \
+    libstdc++-14-dev
+
+sudo apt install -y libavahi-client-dev libavahi-glib-dev
+
+wget https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_3.47.6-stable.tar.xz
+
+flutter config --enable-linux-desktop
+flutter doctor
+
+# phone
+ping 192.168.8.27
+
+
+# Release
+
+flutter build appbundle --release
+
+keytool -genkeypair \
+  -v \
+  -keystore ~/pulse-player-upload-key.jks \
+  -keyalg RSA \
+  -keysize 2048 \
+  -validity 10000 \
+  -alias pulse-player
+
+What is your first and last name?
+  Freetalk Team
+What is the name of your organizational unit?
+  Pulse Player
+
+What is the name of your organization?
+  Freetalk Team
+
+What is the name of your City or Locality?
+  Sofia
+
+What is the name of your State or Province?
+  Sofia
+
+What is the two-letter country code?
+  BG

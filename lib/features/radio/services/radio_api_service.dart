@@ -1,0 +1,175 @@
+
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+
+import '../../../shared/models/radio_station.dart';
+
+class RadioApiService {
+  static const String _baseUrl = 'de1.api.radio-browser.info';
+
+  // Search stations by custom text query, ordered by highest crowd votes
+  static Future<List<RadioStation>> searchStations({ String name = '', order='votes', int offset = 0, int limit = 30}) async {
+    //if (query.trim().isEmpty) return fetchTopStations();
+
+    // final uri = Uri.https(
+    //   _baseUrl, 
+    //   '/json/stations/byname/${Uri.encodeComponent(query)}',
+    // );
+
+    // final hex = query.hashCode.toRadixString(16);
+
+    debugPrint('[RADIO API] search: name=$name, o=$offset');
+
+    final uri = Uri.https(
+      _baseUrl,
+      '/json/stations/search',
+      {
+        if (name.isNotEmpty) 'name': name,
+        'order': order,
+        'reverse': 'true',
+        'offset': '$offset',
+        'limit': '$limit',
+      },
+    );
+    
+    try {
+      final response = await http.get(uri).timeout(const Duration(seconds: 7));
+      if (response.statusCode == 200) {
+        final List<dynamic> body = jsonDecode(response.body);
+        return body.map((item) => RadioStation.fromJson(item)).toList();
+      }
+    } catch (_) {}
+    return [];
+  }
+
+  // Fallback default selector showing popular streams on screen launch
+  static Future<List<RadioStation>> fetchTopStations({ int count = 50 }) async {
+
+    /* 
+      /json/stations/search?order=votes&reverse=true&offset=0&limit=30
+      /json/stations/topvote/30?offset=60
+
+      /json/stations/search
+        ?name=rock
+        &order=votes
+        &reverse=true
+        &offset=0
+        &limit=30
+
+      sort fields:
+        votes
+        clickcount
+        clicktrend
+        name
+        country
+        language
+        bitrate
+        codec
+        lastcheckoktime
+    */
+
+    /*
+      final uri = Uri.https(
+        'de1.api.radio-browser.info',
+        '/json/stations/search',
+        {
+          if (query.isNotEmpty) 'name': query,
+          'order': order,
+          'reverse': 'true',
+          'offset': '$offset',
+          'limit': '$limit',
+        },
+      );
+
+      final response = await http.get(uri);
+
+      if (response.statusCode != 200) {
+        throw Exception('Failed to load stations');
+      }
+
+      final List<dynamic> data = jsonDecode(response.body);
+
+      return data
+          .map((e) => RadioStation.fromJson(e))
+          .toList();
+    */
+
+
+    final uri = Uri.https(_baseUrl, '/json/stations/topvote/$count');
+    try {
+      final response = await http.get(uri).timeout(const Duration(seconds: 7));
+      if (response.statusCode == 200) {
+        final List<dynamic> body = jsonDecode(response.body);
+        return body
+          .where((e) =>
+              e['stationuuid'] != null &&
+              (e['stationuuid'] as String).isNotEmpty)
+          .map((e) => RadioStation.fromJson(e))
+          .toList();
+      }
+    } catch (_) {}
+    return [];
+  }
+
+  static Future<bool> voteStation(String stationUuid) async {
+
+    final url = Uri.https(_baseUrl, '/json/vote/$stationUuid');
+
+    try {
+      final response = await http.get(url);
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        return data['ok'];
+      }
+
+    } catch (e) {
+      debugPrint('Vote failed: $e');
+    }
+
+    return false;
+  }
+}
+
+/*
+
+Fields:
+Name 	              Possible value/Datatype 	            Description
+changeuuid 	        UUID 	                                A globally unique identifier for the change of the station information
+stationuuid 	      UUID 	                                A globally unique identifier for the station
+name 	              string 	                              The name of the station
+url 	              string,                               URL (HTTP/HTTPS) 	The stream URL provided by the user
+url_resolved 	      string,                               URL (HTTP/HTTPS) 	An automatically "resolved" stream URL. Things resolved are playlists (M3U/PLS/ASX...), HTTP redirects (Code 301/302). This link is especially useful if you use this API from a platform that is not able to do a resolve on its own (e.g. JavaScript in browser) or you just don't want to invest the time in decoding playlists yourself.
+homepage 	          string,                               URL (HTTP/HTTPS) 	URL to the homepage of the stream, so you can direct the user to a page with more information about the stream.
+favicon 	          string,                               URL (HTTP/HTTPS) 	URL to an icon or picture that represents the stream. (PNG, JPG)
+tags 	              string, multivalue, split by comma 	  Tags of the stream with more information about it
+country 	          string 	                              DEPRECATED: use countrycode instead, full name of the country. Currently it is autogenerated from the countrycode.
+countrycode 	      2 letters,                            uppercase 	Official countrycodes as in ISO 3166-1 alpha-2
+state 	            string 	                              Full name of the entity where the station is located inside the country
+language 	          string, multivalue, split by comma 	  Languages that are spoken in this stream.
+languagecodes 	    string, multivalue, split by comma 	  Languages that are spoken in this stream by code ISO 639-2/B
+votes 	            number, integer 	                    Number of votes for this station. This number is by server and only ever increases. It will never be reset to 0.
+lastchangetime 	    datetime, YYYY-MM-DD HH:mm:ss 	      Last time when the stream information was changed in the database
+lastchangetime_iso8601 	datetime, ISO 8601 	              Last time when the stream information was changed in the database
+codec 	            string 	                              The codec of this stream recorded at the last check.
+bitrate 	          number, integer, bps 	                The bitrate of this stream recorded at the last check.
+hls 	              0 or 1 	                              Mark if this stream is using HLS distribution or non-HLS.
+lastcheckok 	      0 or 1 	                              The current online/offline state of this stream. This is a value calculated from multiple measure points in the internet. The test servers are located in different countries. It is a majority vote.
+lastchecktime 	    datetime, YYYY-MM-DD HH:mm:ss 	      The last time when any radio-browser server checked the online state of this stream
+lastchecktime_iso8601 	datetime, ISO 8601 	              The last time when any radio-browser server checked the online state of this stream
+lastcheckoktime 	  datetime, YYYY-MM-DD HH:mm:ss 	      The last time when the stream was checked for the online status with a positive result
+lastcheckoktime_iso8601 	datetime, ISO 8601 	            The last time when the stream was checked for the online status with a positive result
+lastlocalchecktime 	datetime, YYYY-MM-DD HH:mm:ss 	      The last time when this server checked the online state and the metadata of this stream
+lastlocalchecktime_iso8601 	datetime, ISO 8601 	          The last time when this server checked the online state and the metadata of this stream
+clicktimestamp 	datetime, YYYY-MM-DD HH:mm:ss 	          The time of the last click recorded for this stream
+clicktimestamp_iso8601 	datetime, ISO 8601 	              The time of the last click recorded for this stream
+clickcount 	        number, integer 	                    Clicks within the last 24 hours
+clicktrend 	        number, integer 	                    The difference of the click-counts within the last 2 days. Positive values mean an increase, negative a decrease of clicks.
+ssl_error 	        number, integer 	                    0 means no error, 1 means that there was an ssl error while connecting to the stream url.
+geo_lat 	          number, double 	                      Latitude on earth where the stream is located.
+geo_long 	          number, double 	                      Longitude on earth where the stream is located.
+has_extended_info 	bool, optional 	                      Is true, if the stream owner does provide extended information as HTTP headers which override the information in the database.
+
+*/
